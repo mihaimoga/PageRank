@@ -119,14 +119,14 @@ def create_database():
             "USING(`keyword_id`) WHERE `name` = token AND `webpage_id` = webpage_no)"
         )
         cursor.execute(sql_text_mining)
-    except mysql.connector.Error as err:
-        print("MySQL connector error:", str(err))
-        return False
-    finally:
         if connection.is_connected():
             cursor.close()
             connection.close()
             print("MySQL connection is now closed")
+        return True
+    except mysql.connector.Error as err:
+        print("MySQL connector error:", str(err))
+        return False
 
 
 def add_url_to_frontier(connection, url):
@@ -422,6 +422,7 @@ def download_page_from_url(connection, url):
             hyperlink = urljoin(url, hyperlink.get("href"))
             if add_url_to_frontier(connection, hyperlink):
                 add_url_to_database(connection, url, hyperlink)
+        return connection, html_title, plain_text
     except mysql.connector.Error as err:
         print("MySQL connector error:", str(err))
     except urllib.error.URLError as err:
