@@ -21,6 +21,16 @@ In other words, the PageRank conferred by an outbound link is equal to the docum
 i.e. the PageRank value for a page u is dependent on the PageRank values for each page v contained in the set Bu (the set containing all pages linking to page u), divided by the number L(v) of links from page v. The algorithm involves a damping factor for the calculation of the PageRank. It is like the income tax which the govt extracts from one despite paying him itself.
 
 
+## The damping factor
+
+With the damping factor `d` (typically 0.85) and `N` pages in the collection, the full formula is:
+
+```
+PR(u) = (1 - d) / N + d * sum( PR(v) / L(v) )   for every page v linking to u
+```
+
+It models a "random surfer" who follows a link on the current page with probability `d`, and otherwise (probability `1 - d`) jumps to a random page. This keeps the surfer from getting trapped in loops and guarantees the iteration converges. Pages with no outbound links ("dangling nodes") are treated as linking to every page, so their rank is spread evenly. The computation repeats until the total change between two iterations falls below a tolerance, or a maximum number of iterations is reached.
+
 ## About this project
 
 `PageRank.py` is a small web search engine built around the PageRank algorithm. It:
@@ -29,6 +39,32 @@ i.e. the PageRank value for a page u is dependent on the PageRank values for eac
 2. Crawls the web starting from `https://en.wikipedia.org/`, using a URL frontier stored in MySQL.
 3. Stores page titles, text, keywords (tokenized with `gensim`) and the links between pages.
 4. Every 10 crawled pages, runs `text_mining()` and computes PageRank over the link graph using a `networkx`-based `pagerank()` function (default damping factor `alpha=0.85`, `max_iter=100`, `tol=1e-6`).
+
+### How it works
+
+- **URL frontier**: the `url` table holds every discovered address with a `visited` flag, a `score` and its computed `pagerank`. Each loop iteration takes an unvisited URL, downloads it and marks it visited. The crawl stops when no unvisited URL is left.
+- **Parsing**: `BeautifulSoup` extracts the page title, plain text and outbound links. Relative links are resolved with `urljoin`; each discovered link is added to the frontier and recorded in `hyperlink`.
+- **Keywords**: page text is tokenized with `gensim` and word counts are stored per page in `occurrence`.
+- **Ranking**: every 10 crawled pages, `pagerank()` (a power-iteration implementation on a `networkx` directed graph) updates `url.pagerank`, and `text_mining()` updates `occurrence.pagerank`, a per-keyword relevance value computed by a SQL function stored in the database.
+- **Resilience**: database operations retry after a 30 second pause when the connection is lost.
+
+### Database schema
+
+| Table | Purpose |
+|-------|---------|
+| `url` | Discovered addresses, visited flag, score and PageRank |
+| `webpage` | Title and text content of each crawled URL |
+| `keyword` | Unique keywords found in the crawled text |
+| `hyperlink` | Directed edges (`from_page`, `to_page`) with a link counter |
+| `occurrence` | Keyword counts per page, plus the keyword-specific rank |
+
+`create_database()` drops and recreates these tables, so running the script erases previously collected data.
+
+### Limitations
+
+- Single-threaded crawler; it does not honor `robots.txt` or apply rate limits. Be considerate of the sites you crawl.
+- Multi-graphs are not supported; repeated links between two pages are collapsed into one edge with a counter.
+- Intended for learning and experimentation, not large-scale indexing.
 
 ### Requirements
 
@@ -47,3 +83,15 @@ python PageRank.py
 ```
 
 The script creates the database tables and then crawls indefinitely until the frontier is empty.
+
+## Roadmap
+
+- [ ] Move database credentials to environment variables or a config file
+- [ ] Respect `robots.txt` and add configurable crawl delays
+- [ ] Make `create_database()` non-destructive (only create missing tables)
+- [ ] Add a search interface (CLI or web) that queries keywords and orders results by PageRank
+- [ ] Restrict crawling to configurable domains and URL patterns
+- [ ] Add concurrent crawling with multiple workers
+- [ ] Recompute PageRank incrementally instead of over the full graph
+- [ ] Add `requirements.txt` and automated tests
+- [ ] Refactor repeated connection/retry code into a shared helper
