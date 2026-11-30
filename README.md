@@ -19,3 +19,31 @@ In other words, the PageRank conferred by an outbound link is equal to the docum
 ![PR(A)={\frac {PR(B)}{L(B)}}+{\frac {PR(C)}{L(C)}}+{\frac {PR(D)}{L(D)}}.\,  ](https://www.geeksforgeeks.org/wp-content/ql-cache/quicklatex.com-10ae02f1b687c5e9b3fc43ffa88cf43b_l3.svg "Rendered by QuickLaTeX.com")In the general case, the PageRank value for any page u can be expressed as:  
 ![PR(u) = \sum_{v \in B_u} \frac{PR(v)}{L(v)}  ](https://www.geeksforgeeks.org/wp-content/ql-cache/quicklatex.com-3c59f87e9d30aef0acd44d91ceb536ca_l3.svg "Rendered by QuickLaTeX.com"),  
 i.e. the PageRank value for a page u is dependent on the PageRank values for each page v contained in the set Bu (the set containing all pages linking to page u), divided by the number L(v) of links from page v. The algorithm involves a damping factor for the calculation of the PageRank. It is like the income tax which the govt extracts from one despite paying him itself.
+
+
+## About this project
+
+`PageRank.py` is a small web search engine built around the PageRank algorithm. It:
+
+1. Creates the required MySQL tables (`create_database`).
+2. Crawls the web starting from `https://en.wikipedia.org/`, using a URL frontier stored in MySQL.
+3. Stores page titles, text, keywords (tokenized with `gensim`) and the links between pages.
+4. Every 10 crawled pages, runs `text_mining()` and computes PageRank over the link graph using a `networkx`-based `pagerank()` function (default damping factor `alpha=0.85`, `max_iter=100`, `tol=1e-6`).
+
+### Requirements
+
+- Python 3
+- A reachable MySQL server
+- `pip install mysql-connector-python beautifulsoup4 gensim networkx`
+
+### Configuration
+
+Set the MySQL connection constants (`HOSTNAME`, `DATABASE`, `USERNAME`, `PASSWORD`) at the top of `PageRank.py` to your own server. Do not commit real credentials.
+
+### Usage
+
+```
+python PageRank.py
+```
+
+The script creates the database tables and then crawls indefinitely until the frontier is empty.
